@@ -1,0 +1,717 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="theme-color" content="#0f172a" />
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; img-src data:; base-uri 'none'; form-action 'none'; connect-src 'none';" />
+  <link rel="manifest" href="manifest.json" />
+  <title>MPSC Quiz Bank (Strict Text-Only / Session-Only)</title>
+  <style>
+    :root {
+      --bg: #f8fafc;
+      --card: #ffffff;
+      --text: #0f172a;
+      --muted: #64748b;
+      --border: #e2e8f0;
+      --primary: #2563eb;
+      --primary-hover: #1d4ed8;
+      --success: #16a34a;
+      --danger: #dc2626;
+    }
+    body.dark {
+      --bg: #0f172a;
+      --card: #1e293b;
+      --text: #f8fafc;
+      --muted: #94a3b8;
+      --border: #334155;
+      --primary: #3b82f6;
+      --primary-hover: #2563eb;
+    }
+    * { box-sizing: border-box; font-family: system-ui, -apple-system, sans-serif; }
+    body {
+      margin: 0;
+      background: var(--bg);
+      color: var(--text);
+      padding: 12px;
+      line-height: 1.5;
+    }
+    .container { max-width: 780px; margin: 0 auto; }
+    header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 12px;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+    h1 { font-size: 1.25rem; margin: 0; }
+    .privacy-banner {
+      background: rgba(22, 163, 74, 0.1);
+      border: 1px solid var(--success);
+      color: var(--text);
+      border-radius: 10px;
+      padding: 10px 12px;
+      font-size: 0.85rem;
+      margin-bottom: 12px;
+    }
+    .tabs { display: flex; gap: 8px; margin-bottom: 12px; flex-wrap: wrap; }
+    button, select, input, textarea {
+      font: inherit;
+      color: var(--text);
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 8px 12px;
+    }
+    button { cursor: pointer; font-weight: 500; }
+    button.primary { background: var(--primary); color: #fff; border-color: var(--primary); }
+    button.primary:hover { background: var(--primary-hover); }
+    button.danger { background: var(--danger); color: #fff; border-color: var(--danger); }
+    button.active { background: var(--text); color: var(--bg); }
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 16px;
+      margin-bottom: 12px;
+    }
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+      gap: 8px;
+      margin-bottom: 12px;
+    }
+    .stats {
+      display: flex;
+      gap: 12px;
+      flex-wrap: wrap;
+      font-size: 0.9rem;
+      color: var(--muted);
+    }
+    .stats strong { color: var(--text); }
+    .option {
+      display: block;
+      width: 100%;
+      text-align: left;
+      margin: 8px 0;
+      padding: 12px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background: var(--card);
+    }
+    .option.correct { border-color: var(--success); background: rgba(22, 163, 74, 0.14); }
+    .option.wrong { border-color: var(--danger); background: rgba(220, 38, 38, 0.14); }
+    .meta { font-size: 0.8rem; color: var(--muted); margin-bottom: 8px; }
+    .explanation {
+      margin-top: 12px;
+      padding: 10px 12px;
+      border-left: 4px solid var(--primary);
+      background: rgba(37, 99, 235, 0.08);
+      border-radius: 4px;
+      font-size: 0.92rem;
+    }
+    .hidden { display: none; }
+    textarea { width: 100%; min-height: 150px; font-family: monospace; font-size: 0.85rem; }
+    .q-row {
+      border-bottom: 1px solid var(--border);
+      padding: 10px 0;
+      display: flex;
+      justify-content: space-between;
+      gap: 10px;
+      align-items: flex-start;
+    }
+    .q-row:last-child { border-bottom: none; }
+    .badge {
+      display: inline-block;
+      font-size: 0.72rem;
+      padding: 2px 6px;
+      border-radius: 999px;
+      border: 1px solid var(--border);
+      margin-right: 4px;
+    }
+    .hint {
+      font-size: 0.82rem;
+      color: var(--muted);
+      margin: 6px 0 10px;
+    }
+    .preview-box {
+      background: rgba(37, 99, 235, 0.06);
+      border: 1px dashed var(--border);
+      border-radius: 8px;
+      padding: 10px 12px;
+      margin-top: 10px;
+      font-size: 0.88rem;
+    }
+    .preview-item { margin-top: 4px; }
+    .file-row {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+      margin-bottom: 8px;
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <h1>MPSC Quiz Bank</h1>
+      <div style="display:flex; gap:8px; flex-wrap:wrap;">
+        <button id="endSessionBtn" class="danger" type="button">End Session &amp; Wipe Data</button>
+        <button id="themeBtn" type="button">Theme</button>
+      </div>
+    </header>
+
+    <div class="privacy-banner">
+      <strong>Strict Text-Only &amp; Session-Only:</strong> All imported questions are treated strictly as inert plain text (no HTML rendering, no code execution, no network calls). Data lives only in RAM for this tab and is wiped when the session ends.
+    </div>
+
+    <div class="tabs">
+      <button id="tabPractice" class="active" type="button">Practice</button>
+      <button id="tabManage" type="button">Manage &amp; Import</button>
+    </div>
+
+    <div class="card">
+      <div class="stats" id="statsBar"></div>
+    </div>
+
+    <!-- PRACTICE VIEW -->
+    <section id="practiceView">
+      <div class="card">
+        <div class="grid">
+          <select id="filterSubject"><option value="">All Subjects</option></select>
+          <select id="filterChapter"><option value="">All Chapters</option></select>
+          <select id="filterTopic"><option value="">All Topics</option></select>
+          <select id="filterStatus">
+            <option value="all">All Status</option>
+            <option value="unsolved">Unsolved</option>
+            <option value="correct">Solved (Correct)</option>
+            <option value="wrong">Wrong</option>
+          </select>
+        </div>
+        <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px;">
+          <label style="font-size:0.9rem;">
+            <input type="checkbox" id="negMarking" checked /> Negative marking (+1 / -0.25)
+          </label>
+          <span style="font-size:0.9rem;">Score: <strong id="sessionScore">0.00</strong></span>
+        </div>
+      </div>
+
+      <div class="card" id="quizCard">
+        <div id="quizEmpty">No questions loaded in this session yet. Go to Manage &amp; Import to paste or load your plain-text questions.</div>
+        <div id="quizContent" class="hidden">
+          <div class="meta" id="qMeta"></div>
+          <h3 id="qText" style="margin:6px 0 12px 0;"></h3>
+          <div id="qOptions"></div>
+          <div id="qExplanation" class="explanation hidden"></div>
+          <div style="display:flex; justify-content:space-between; margin-top:14px; gap:8px; flex-wrap:wrap;">
+            <button id="prevBtn" type="button">Previous</button>
+            <span id="qCounter" style="align-self:center; font-size:0.9rem; color:var(--muted);"></span>
+            <button id="nextBtn" class="primary" type="button">Next</button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- MANAGE VIEW -->
+    <section id="manageView" class="hidden">
+      <div class="card">
+        <h3 style="margin-top:0;">Smart Import (Plain Text or .txt / .md)</h3>
+        <div class="hint">
+          Only extracts question text, 4 options (A-D), answer letter, explanation, and Subject/Chapter/Topic labels. Any HTML tags or scripts in pasted text are neutralized as plain text.
+        </div>
+        <div class="grid">
+          <input id="bulkSubject" placeholder="Default Subject (e.g. Polity)" value="General" />
+          <input id="bulkChapter" placeholder="Default Chapter (e.g. Mock Test 1)" value="Imported" />
+          <input id="bulkTopic" placeholder="Default Topic (optional)" value="General" />
+        </div>
+        <div class="file-row">
+          <input type="file" id="textFileInput" accept=".txt,.md,.text,text/plain" />
+          <span class="hint" style="margin:0;">(Read locally into memory only)</span>
+        </div>
+        <textarea id="rawTextBox" placeholder="Example:
+1. Which Article abolishes Untouchability?
+(A) Article 15
+(B) Article 16
+(C) Article 17
+(D) Article 18
+Answer: C
+Explanation: Article 17 abolishes untouchability."></textarea>
+        <div style="display:flex; gap:8px; margin-top:8px; flex-wrap:wrap;">
+          <button id="previewParseBtn" type="button">Preview Parsed Questions</button>
+          <button id="importTextBtn" class="primary" type="button">Load Into Session</button>
+        </div>
+        <div id="parsePreview" class="preview-box hidden"></div>
+      </div>
+
+      <div class="card">
+        <h3 style="margin-top:0;">Add Single Question</h3>
+        <form id="addForm">
+          <div class="grid">
+            <input id="inSubject" placeholder="Subject (e.g. Polity)" required />
+            <input id="inChapter" placeholder="Chapter (e.g. Rights)" required />
+            <input id="inTopic" placeholder="Topic (e.g. Article 17)" required />
+          </div>
+          <input id="inQuestion" placeholder="Question text" style="width:100%; margin-bottom:8px;" required />
+          <div class="grid">
+            <input id="inOpt0" placeholder="Option A" required />
+            <input id="inOpt1" placeholder="Option B" required />
+            <input id="inOpt2" placeholder="Option C" required />
+            <input id="inOpt3" placeholder="Option D" required />
+          </div>
+          <div class="grid">
+            <select id="inAnswer">
+              <option value="0">Correct: A</option>
+              <option value="1">Correct: B</option>
+              <option value="2">Correct: C</option>
+              <option value="3">Correct: D</option>
+            </select>
+            <input id="inExplanation" placeholder="Explanation (optional)" />
+          </div>
+          <button type="submit" class="primary">Add to Session</button>
+        </form>
+      </div>
+
+      <div class="card">
+        <h3 style="margin-top:0;">Current Session Questions (<span id="bankCount">0</span>)</h3>
+        <div id="bankList"></div>
+      </div>
+    </section>
+  </div>
+
+  <script>
+    'use strict';
+
+    // Strict in-memory storage ONLY: no localStorage, sessionStorage, IndexedDB, cookies, or network requests.
+    let questions = [];
+    let filtered = [];
+    let currentIndex = 0;
+    let sessionScore = 0;
+    let answeredCurrent = false;
+
+    const el = (id) => document.getElementById(id);
+
+    // Ensure any pasted/imported text is strictly treated as inert plain text string
+    function toPlainText(value, fallback) {
+      if (typeof value !== 'string') return fallback || '';
+      return value.replace(/[ --]/g, '').trim();
+    }
+
+    // Create DOM nodes safely without ever using innerHTML
+    function makeEl(tag, className, text) {
+      const node = document.createElement(tag);
+      if (className) node.className = className;
+      if (text !== undefined && text !== null) node.textContent = String(text);
+      return node;
+    }
+
+    function purgeBrowserStorage() {
+      try { localStorage.removeItem('mpsc_quiz_bank_v1'); } catch {}
+      try { localStorage.clear(); } catch {}
+      try { sessionStorage.clear(); } catch {}
+    }
+
+    function wipeSessionData(showNotice) {
+      questions = [];
+      filtered = [];
+      currentIndex = 0;
+      sessionScore = 0;
+      answeredCurrent = false;
+      el('sessionScore').textContent = '0.00';
+      el('rawTextBox').value = '';
+      el('textFileInput').value = '';
+      el('parsePreview').classList.add('hidden');
+      el('parsePreview').replaceChildren();
+      purgeBrowserStorage();
+      refreshUI();
+      renderBankList();
+      if (showNotice) {
+        alert('Session ended. All uploaded questions and progress have been wiped from memory.');
+      }
+    }
+
+    function refreshUI() {
+      renderStats();
+      populateFilters();
+      applyFilters();
+    }
+
+    function renderStats() {
+      const total = questions.length;
+      const correct = questions.filter((q) => q.status === 'correct').length;
+      const wrong = questions.filter((q) => q.status === 'wrong').length;
+      const unsolved = total - correct - wrong;
+      const solved = correct + wrong;
+      const acc = solved ? ((correct / solved) * 100).toFixed(1) : '0.0';
+
+      const statsBar = el('statsBar');
+      statsBar.replaceChildren();
+
+      const items = [
+        ['Session Total: ', String(total)],
+        ['Unsolved: ', String(unsolved)],
+        ['Correct: ', String(correct)],
+        ['Wrong: ', String(wrong)],
+        ['Accuracy: ', acc + '%']
+      ];
+      items.forEach(([label, val]) => {
+        const span = makeEl('span', '', label);
+        span.appendChild(makeEl('strong', '', val));
+        statsBar.appendChild(span);
+      });
+    }
+
+    function uniqueValues(key) {
+      return [...new Set(questions.map((q) => q[key]).filter(Boolean))].sort();
+    }
+
+    function fillSelect(selectEl, label, values, currentVal) {
+      selectEl.replaceChildren();
+      selectEl.appendChild(makeEl('option', '', label)).value = '';
+      values.forEach((v) => {
+        const opt = makeEl('option', '', v);
+        opt.value = v;
+        if (v === currentVal) opt.selected = true;
+        selectEl.appendChild(opt);
+      });
+    }
+
+    function populateFilters() {
+      fillSelect(el('filterSubject'), 'All Subjects', uniqueValues('subject'), el('filterSubject').value);
+      fillSelect(el('filterChapter'), 'All Chapters', uniqueValues('chapter'), el('filterChapter').value);
+      fillSelect(el('filterTopic'), 'All Topics', uniqueValues('topic'), el('filterTopic').value);
+    }
+
+    function applyFilters() {
+      const sub = el('filterSubject').value;
+      const chap = el('filterChapter').value;
+      const top = el('filterTopic').value;
+      const status = el('filterStatus').value;
+
+      filtered = questions.filter((q) => {
+        if (sub && q.subject !== sub) return false;
+        if (chap && q.chapter !== chap) return false;
+        if (top && q.topic !== top) return false;
+        if (status !== 'all' && q.status !== status) return false;
+        return true;
+      });
+      currentIndex = 0;
+      answeredCurrent = false;
+      renderQuestion();
+    }
+
+    function renderQuestion() {
+      if (!filtered.length) {
+        el('quizEmpty').classList.remove('hidden');
+        el('quizContent').classList.add('hidden');
+        return;
+      }
+      el('quizEmpty').classList.add('hidden');
+      el('quizContent').classList.remove('hidden');
+
+      const q = filtered[currentIndex];
+      el('qMeta').textContent = `${q.subject} • ${q.chapter} • ${q.topic} • [${q.status.toUpperCase()}]`;
+      el('qText').textContent = q.question;
+      el('qCounter').textContent = `${currentIndex + 1} / ${filtered.length}`;
+      el('qExplanation').classList.add('hidden');
+      el('qExplanation').textContent = q.explanation || '';
+
+      const optsDiv = el('qOptions');
+      optsDiv.replaceChildren();
+      q.options.forEach((optText, idx) => {
+        const btn = makeEl('button', 'option', `${String.fromCharCode(65 + idx)}. ${optText}`);
+        btn.type = 'button';
+        btn.addEventListener('click', () => checkAnswer(q, idx, btn));
+        optsDiv.appendChild(btn);
+      });
+      answeredCurrent = false;
+    }
+
+    function checkAnswer(q, chosenIdx, clickedBtn) {
+      if (answeredCurrent) return;
+      answeredCurrent = true;
+
+      const allBtns = el('qOptions').querySelectorAll('.option');
+      const isCorrect = chosenIdx === Number(q.answerIndex);
+
+      if (isCorrect) {
+        clickedBtn.classList.add('correct');
+        q.status = 'correct';
+        sessionScore += 1;
+      } else {
+        clickedBtn.classList.add('wrong');
+        if (allBtns[q.answerIndex]) allBtns[q.answerIndex].classList.add('correct');
+        q.status = 'wrong';
+        if (el('negMarking').checked) sessionScore -= 0.25;
+      }
+      el('sessionScore').textContent = sessionScore.toFixed(2);
+      if (q.explanation) el('qExplanation').classList.remove('hidden');
+      renderStats();
+      populateFilters();
+    }
+
+    function renderBankList() {
+      el('bankCount').textContent = String(questions.length);
+      const list = el('bankList');
+      list.replaceChildren();
+      questions.forEach((q) => {
+        const row = makeEl('div', 'q-row');
+        const info = makeEl('div');
+
+        const badges = makeEl('div');
+        badges.appendChild(makeEl('span', 'badge', q.subject));
+        badges.appendChild(makeEl('span', 'badge', q.chapter));
+        badges.appendChild(makeEl('span', 'badge', q.status));
+        info.appendChild(badges);
+
+        const qLine = makeEl('div', '', q.question);
+        qLine.style.marginTop = '4px';
+        info.appendChild(qLine);
+
+        const delBtn = makeEl('button', 'danger', 'Delete');
+        delBtn.type = 'button';
+        delBtn.addEventListener('click', () => {
+          questions = questions.filter((item) => item.id !== q.id);
+          refreshUI();
+          renderBankList();
+        });
+
+        row.appendChild(info);
+        row.appendChild(delBtn);
+        list.appendChild(row);
+      });
+    }
+
+    // Strict plain-text parser: only extracts Q, 4 options (A-D), answer index (0-3), explanation, and labels
+    function parsePlainTextQuestions(rawText, defaults) {
+      const text = toPlainText(String(rawText || '').replace(/\r\n/g, '\n'));
+      if (!text) return [];
+
+      let bodyText = text;
+      const answerKeyMap = Object.create(null);
+      const keySplit = text.split(/(?:^|\n)\s*(?:#*\s*\d*\.?\s*)?(?:answer\s*key|answers)\s*:?\s*\n/i);
+      if (keySplit.length > 1) {
+        bodyText = keySplit[0];
+        const keySection = keySplit.slice(1).join('\n');
+        const keyRegex = /(\d+)\s*[\.\):\-]?\s*\(?([A-D])\)?(?=\s|$|,|\||;)/gi;
+        let km;
+        while ((km = keyRegex.exec(keySection)) !== null) {
+          answerKeyMap[km[1]] = km[2].toUpperCase().charCodeAt(0) - 65;
+        }
+      }
+
+      const blocks = bodyText
+        .split(/\n(?=\s*(?:Q\.?\s*)?\d+[\.\)]\s+)/i)
+        .map((b) => b.trim())
+        .filter(Boolean);
+
+      const parsed = [];
+      let currentSubject = toPlainText(defaults.subject, 'General');
+      let currentChapter = toPlainText(defaults.chapter, 'Imported');
+      let currentTopic = toPlainText(defaults.topic, 'General');
+
+      blocks.forEach((block, idx) => {
+        const subMatch = block.match(/(?:Subject|Section)\s*:\s*(.+)/i);
+        if (subMatch && !/^\s*(?:Q\.?\s*)?\d+[\.\)]/i.test(block)) {
+          currentSubject = toPlainText(subMatch[1], currentSubject);
+          return;
+        }
+        const chapMatch = block.match(/Chapter\s*:\s*(.+)/i);
+        if (chapMatch && !/^\s*(?:Q\.?\s*)?\d+[\.\)]/i.test(block)) {
+          currentChapter = toPlainText(chapMatch[1], currentChapter);
+          return;
+        }
+
+        const qNumMatch = block.match(/^\s*(?:Q\.?\s*)?(\d+)[\.\)]\s+/i);
+        const qNum = qNumMatch ? qNumMatch[1] : String(idx + 1);
+        let working = block.replace(/^\s*(?:Q\.?\s*)?\d+[\.\)]\s+/i, '');
+
+        let answerIndex = Object.prototype.hasOwnProperty.call(answerKeyMap, qNum) ? answerKeyMap[qNum] : null;
+        const ansMatch = working.match(/(?:^|\n)\s*(?:Ans(?:wer)?|Correct(?:\s*Answer)?)\s*[:\-]\s*\(?([A-D])\)?/i);
+        if (ansMatch) {
+          answerIndex = ansMatch[1].toUpperCase().charCodeAt(0) - 65;
+          working = working.replace(ansMatch[0], '');
+        }
+
+        let explanation = '';
+        const expMatch = working.match(/(?:^|\n)\s*(?:Exp(?:lanation)?|Solution)\s*[:\-]\s*([\s\S]*)$/i);
+        if (expMatch) {
+          explanation = toPlainText(expMatch[1]);
+          working = working.replace(expMatch[0], '');
+        }
+
+        const optRegex = /(?:^|\n|\s)(?:[-*]\s*)?\(?([A-D])[\)\.]\s+/g;
+        const matches = [...working.matchAll(optRegex)];
+        if (matches.length < 4) return;
+
+        const optMatches = matches.slice(-4);
+        const letters = optMatches.map((m) => m[1].toUpperCase()).join('');
+        if (letters !== 'ABCD') return;
+
+        const qText = toPlainText(working.slice(0, optMatches[0].index)).replace(/\s+/g, ' ');
+        const options = optMatches.map((m, i) => {
+          const start = m.index + m[0].length;
+          const end = i < 3 ? optMatches[i + 1].index : working.length;
+          return toPlainText(working.slice(start, end));
+        });
+
+        if (!qText || options.some((o) => !o)) return;
+
+        parsed.push({
+          id: 'q_txt_' + Date.now() + '_' + idx,
+          subject: currentSubject,
+          chapter: currentChapter,
+          topic: currentTopic,
+          question: qText,
+          options,
+          answerIndex: answerIndex !== null ? answerIndex : 0,
+          explanation,
+          status: 'unsolved'
+        });
+      });
+
+      return parsed;
+    }
+
+    // Event Listeners
+    el('themeBtn').addEventListener('click', () => document.body.classList.toggle('dark'));
+    el('endSessionBtn').addEventListener('click', () => {
+      if (!questions.length || confirm('End session and permanently wipe all loaded questions?')) {
+        wipeSessionData(true);
+      }
+    });
+
+    el('tabPractice').addEventListener('click', () => {
+      el('tabPractice').classList.add('active');
+      el('tabManage').classList.remove('active');
+      el('practiceView').classList.remove('hidden');
+      el('manageView').classList.add('hidden');
+      applyFilters();
+    });
+    el('tabManage').addEventListener('click', () => {
+      el('tabManage').classList.add('active');
+      el('tabPractice').classList.remove('active');
+      el('manageView').classList.remove('hidden');
+      el('practiceView').classList.add('hidden');
+      renderBankList();
+    });
+
+    ['filterSubject', 'filterChapter', 'filterTopic', 'filterStatus'].forEach((id) => {
+      el(id).addEventListener('change', applyFilters);
+    });
+
+    el('prevBtn').addEventListener('click', () => {
+      if (currentIndex > 0) {
+        currentIndex--;
+        renderQuestion();
+      }
+    });
+    el('nextBtn').addEventListener('click', () => {
+      if (currentIndex < filtered.length - 1) {
+        currentIndex++;
+        renderQuestion();
+      }
+    });
+
+    el('textFileInput').addEventListener('change', (e) => {
+      const file = e.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = () => {
+        el('rawTextBox').value = toPlainText(String(reader.result || ''));
+        const box = el('parsePreview');
+        box.classList.remove('hidden');
+        box.textContent = `Loaded "${file.name}" as plain text into temporary memory.`;
+      };
+      reader.readAsText(file);
+    });
+
+    el('previewParseBtn').addEventListener('click', () => {
+      const defaults = {
+        subject: el('bulkSubject').value,
+        chapter: el('bulkChapter').value,
+        topic: el('bulkTopic').value
+      };
+      const items = parsePlainTextQuestions(el('rawTextBox').value, defaults);
+      const box = el('parsePreview');
+      box.replaceChildren();
+      box.classList.remove('hidden');
+      if (!items.length) {
+        box.textContent = 'No questions detected. Make sure each question is numbered (1. ...) with options A/B/C/D.';
+        return;
+      }
+      box.appendChild(makeEl('strong', '', `Detected ${items.length} question(s):`));
+      items.slice(0, 5).forEach((q, i) => {
+        const line = makeEl('div', 'preview-item', `${i + 1}. ${q.question} [Ans: ${String.fromCharCode(65 + q.answerIndex)}]`);
+        box.appendChild(line);
+      });
+      if (items.length > 5) {
+        box.appendChild(makeEl('div', 'preview-item', `...and ${items.length - 5} more.`));
+      }
+    });
+
+    el('importTextBtn').addEventListener('click', () => {
+      const defaults = {
+        subject: el('bulkSubject').value,
+        chapter: el('bulkChapter').value,
+        topic: el('bulkTopic').value
+      };
+      const items = parsePlainTextQuestions(el('rawTextBox').value, defaults);
+      if (!items.length) {
+        alert('No valid questions found. Check the format example and try again.');
+        return;
+      }
+      questions = [...items, ...questions];
+      refreshUI();
+      renderBankList();
+      const box = el('parsePreview');
+      box.replaceChildren();
+      box.classList.remove('hidden');
+      box.textContent = `Loaded ${items.length} question(s) into this session only.`;
+      el('rawTextBox').value = '';
+      el('textFileInput').value = '';
+    });
+
+    el('addForm').addEventListener('submit', (e) => {
+      e.preventDefault();
+      questions.unshift({
+        id: 'q_' + Date.now(),
+        subject: toPlainText(el('inSubject').value, 'General'),
+        chapter: toPlainText(el('inChapter').value, 'General'),
+        topic: toPlainText(el('inTopic').value, 'General'),
+        question: toPlainText(el('inQuestion').value),
+        options: [
+          toPlainText(el('inOpt0').value),
+          toPlainText(el('inOpt1').value),
+          toPlainText(el('inOpt2').value),
+          toPlainText(el('inOpt3').value)
+        ],
+        answerIndex: Number(el('inAnswer').value),
+        explanation: toPlainText(el('inExplanation').value),
+        status: 'unsolved'
+      });
+      e.target.reset();
+      refreshUI();
+      renderBankList();
+      alert('Question added to current session.');
+    });
+
+    // Ensure no old Service Workers or caches remain
+    if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
+      navigator.serviceWorker.getRegistrations().then((regs) => {
+        regs.forEach((reg) => reg.unregister());
+      }).catch(() => {});
+    }
+    if ('caches' in window) {
+      caches.keys().then((keys) => keys.forEach((k) => caches.delete(k))).catch(() => {});
+    }
+
+    window.addEventListener('pagehide', () => wipeSessionData(false));
+    window.addEventListener('beforeunload', () => wipeSessionData(false));
+
+    purgeBrowserStorage();
+    refreshUI();
+  </script>
+</body>
+</html>
