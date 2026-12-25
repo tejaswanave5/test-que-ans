@@ -4,7 +4,6 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <meta name="theme-color" content="#0f172a" />
-  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; img-src data:; base-uri 'none'; form-action 'none'; connect-src 'none';" />
   <link rel="manifest" href="manifest.json" />
   <title>MPSC Quiz Bank (Strict Text-Only / Session-Only)</title>
   <style>
@@ -283,7 +282,6 @@ Explanation: Article 17 abolishes untouchability."></textarea>
   <script>
     'use strict';
 
-    // Strict in-memory storage ONLY: no localStorage, sessionStorage, IndexedDB, cookies, or network requests.
     let questions = [];
     let filtered = [];
     let currentIndex = 0;
@@ -292,13 +290,11 @@ Explanation: Article 17 abolishes untouchability."></textarea>
 
     const el = (id) => document.getElementById(id);
 
-    // Ensure any pasted/imported text is strictly treated as inert plain text string
     function toPlainText(value, fallback) {
       if (typeof value !== 'string') return fallback || '';
-      return value.replace(/[ --]/g, '').trim();
+      return value.replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F]/g, '').trim();
     }
 
-    // Create DOM nodes safely without ever using innerHTML
     function makeEl(tag, className, text) {
       const node = document.createElement(tag);
       if (className) node.className = className;
@@ -307,9 +303,9 @@ Explanation: Article 17 abolishes untouchability."></textarea>
     }
 
     function purgeBrowserStorage() {
-      try { localStorage.removeItem('mpsc_quiz_bank_v1'); } catch {}
-      try { localStorage.clear(); } catch {}
-      try { sessionStorage.clear(); } catch {}
+      try { localStorage.removeItem('mpsc_quiz_bank_v1'); } catch (e) {}
+      try { localStorage.clear(); } catch (e) {}
+      try { sessionStorage.clear(); } catch (e) {}
     }
 
     function wipeSessionData(showNotice) {
@@ -368,7 +364,9 @@ Explanation: Article 17 abolishes untouchability."></textarea>
 
     function fillSelect(selectEl, label, values, currentVal) {
       selectEl.replaceChildren();
-      selectEl.appendChild(makeEl('option', '', label)).value = '';
+      const firstOpt = makeEl('option', '', label);
+      firstOpt.value = '';
+      selectEl.appendChild(firstOpt);
       values.forEach((v) => {
         const opt = makeEl('option', '', v);
         opt.value = v;
@@ -411,16 +409,16 @@ Explanation: Article 17 abolishes untouchability."></textarea>
       el('quizContent').classList.remove('hidden');
 
       const q = filtered[currentIndex];
-      el('qMeta').textContent = `${q.subject} • ${q.chapter} • ${q.topic} • [${q.status.toUpperCase()}]`;
+      el('qMeta').textContent = q.subject + ' • ' + q.chapter + ' • ' + q.topic + ' • [' + q.status.toUpperCase() + ']';
       el('qText').textContent = q.question;
-      el('qCounter').textContent = `${currentIndex + 1} / ${filtered.length}`;
+      el('qCounter').textContent = (currentIndex + 1) + ' / ' + filtered.length;
       el('qExplanation').classList.add('hidden');
       el('qExplanation').textContent = q.explanation || '';
 
       const optsDiv = el('qOptions');
       optsDiv.replaceChildren();
       q.options.forEach((optText, idx) => {
-        const btn = makeEl('button', 'option', `${String.fromCharCode(65 + idx)}. ${optText}`);
+        const btn = makeEl('button', 'option', String.fromCharCode(65 + idx) + '. ' + optText);
         btn.type = 'button';
         btn.addEventListener('click', () => checkAnswer(q, idx, btn));
         optsDiv.appendChild(btn);
@@ -483,9 +481,9 @@ Explanation: Article 17 abolishes untouchability."></textarea>
       });
     }
 
-    // Strict plain-text parser: only extracts Q, 4 options (A-D), answer index (0-3), explanation, and labels
     function parsePlainTextQuestions(rawText, defaults) {
-      const text = toPlainText(String(rawText || '').replace(/\r\n/g, '\n'));
+      const normalizedNewlines = String(rawText || '').replace(/\r\n/g, '\n').replace(/\r/g, '\n');
+      const text = toPlainText(normalizedNewlines);
       if (!text) return [];
 
       let bodyText = text;
@@ -542,7 +540,7 @@ Explanation: Article 17 abolishes untouchability."></textarea>
         }
 
         const optRegex = /(?:^|\n|\s)(?:[-*]\s*)?\(?([A-D])[\)\.]\s+/g;
-        const matches = [...working.matchAll(optRegex)];
+        const matches = Array.from(working.matchAll(optRegex));
         if (matches.length < 4) return;
 
         const optMatches = matches.slice(-4);
@@ -564,9 +562,9 @@ Explanation: Article 17 abolishes untouchability."></textarea>
           chapter: currentChapter,
           topic: currentTopic,
           question: qText,
-          options,
+          options: options,
           answerIndex: answerIndex !== null ? answerIndex : 0,
-          explanation,
+          explanation: explanation,
           status: 'unsolved'
         });
       });
@@ -574,7 +572,6 @@ Explanation: Article 17 abolishes untouchability."></textarea>
       return parsed;
     }
 
-    // Event Listeners
     el('themeBtn').addEventListener('click', () => document.body.classList.toggle('dark'));
     el('endSessionBtn').addEventListener('click', () => {
       if (!questions.length || confirm('End session and permanently wipe all loaded questions?')) {
@@ -589,6 +586,7 @@ Explanation: Article 17 abolishes untouchability."></textarea>
       el('manageView').classList.add('hidden');
       applyFilters();
     });
+
     el('tabManage').addEventListener('click', () => {
       el('tabManage').classList.add('active');
       el('tabPractice').classList.remove('active');
@@ -607,6 +605,7 @@ Explanation: Article 17 abolishes untouchability."></textarea>
         renderQuestion();
       }
     });
+
     el('nextBtn').addEventListener('click', () => {
       if (currentIndex < filtered.length - 1) {
         currentIndex++;
@@ -622,7 +621,7 @@ Explanation: Article 17 abolishes untouchability."></textarea>
         el('rawTextBox').value = toPlainText(String(reader.result || ''));
         const box = el('parsePreview');
         box.classList.remove('hidden');
-        box.textContent = `Loaded "${file.name}" as plain text into temporary memory.`;
+        box.textContent = 'Loaded "' + file.name + '" as plain text into temporary memory.';
       };
       reader.readAsText(file);
     });
@@ -641,13 +640,13 @@ Explanation: Article 17 abolishes untouchability."></textarea>
         box.textContent = 'No questions detected. Make sure each question is numbered (1. ...) with options A/B/C/D.';
         return;
       }
-      box.appendChild(makeEl('strong', '', `Detected ${items.length} question(s):`));
+      box.appendChild(makeEl('strong', '', 'Detected ' + items.length + ' question(s):'));
       items.slice(0, 5).forEach((q, i) => {
-        const line = makeEl('div', 'preview-item', `${i + 1}. ${q.question} [Ans: ${String.fromCharCode(65 + q.answerIndex)}]`);
+        const line = makeEl('div', 'preview-item', (i + 1) + '. ' + q.question + ' [Ans: ' + String.fromCharCode(65 + q.answerIndex) + ']');
         box.appendChild(line);
       });
       if (items.length > 5) {
-        box.appendChild(makeEl('div', 'preview-item', `...and ${items.length - 5} more.`));
+        box.appendChild(makeEl('div', 'preview-item', '...and ' + (items.length - 5) + ' more.'));
       }
     });
 
@@ -662,13 +661,13 @@ Explanation: Article 17 abolishes untouchability."></textarea>
         alert('No valid questions found. Check the format example and try again.');
         return;
       }
-      questions = [...items, ...questions];
+      questions = items.concat(questions);
       refreshUI();
       renderBankList();
       const box = el('parsePreview');
       box.replaceChildren();
       box.classList.remove('hidden');
-      box.textContent = `Loaded ${items.length} question(s) into this session only.`;
+      box.textContent = 'Loaded ' + items.length + ' question(s) into this session only.';
       el('rawTextBox').value = '';
       el('textFileInput').value = '';
     });
@@ -697,7 +696,6 @@ Explanation: Article 17 abolishes untouchability."></textarea>
       alert('Question added to current session.');
     });
 
-    // Ensure no old Service Workers or caches remain
     if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
       navigator.serviceWorker.getRegistrations().then((regs) => {
         regs.forEach((reg) => reg.unregister());
